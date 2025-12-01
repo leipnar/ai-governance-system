@@ -1,0 +1,265 @@
+# ==============================================================================
+# AI GOVERNANCE SYSTEM - GITHUB ACTIONS WORKFLOW
+# ==============================================================================
+# This workflow validates governance compliance on every pull request.
+#
+# Installation:
+#   1. Copy this file to .github/workflows/governance.yml in your project
+#   2. Update [project] placeholders with your project name
+#   3. Add ANTHROPIC_API_KEY secret to your GitHub repository
+#   4. Customize the validation steps as needed
+#
+# What it does:
+#   - Validates governance files are in sync
+#   - Scans for committed secrets
+#   - Optionally runs AI code review on changed files
+#   - Comments on PR with review results
+#
+# ==============================================================================
+
+name: AI Governance Validation
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - '**/*.rs'
+      - '**/*.go'
+      - '**/*.ts'
+      - '**/*.js'
+      - '**/*.tsx'
+      - '**/*.jsx'
+      - '**/*.sql'
+      - '*_system_prompt.xml'
+      - 'CLAUDE.md'
+
+  # Allow manual triggering
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write  # Needed to comment on PRs
+
+jobs:
+  validate-governance:
+    name: Validate Governance Compliance
+    runs-on: ubuntu-latest
+
+    steps:
+      # ========================================================================
+      # 1. Checkout Code
+      # ========================================================================
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for better diff analysis
+
+      # ========================================================================
+      # 2. Validate Governance Files Sync
+      # ========================================================================
+      - name: Validate governance file synchronization
+        id: validate_sync
+        run: |
+          echo "::group::Governance Sync Validation"
+
+          if [ -f "./validate_governance_sync.sh" ]; then
+            chmod +x ./validate_governance_sync.sh
+
+            if ./validate_governance_sync.sh; then
+              echo "✅ Governance files are in sync"
+              echo "sync_status=passed" >> $GITHUB_OUTPUT
+            else
+              echo "❌ Governance files are OUT OF SYNC"
+              echo "sync_status=failed" >> $GITHUB_OUTPUT
+              exit 1
+            fi
+          else
+            echo "⚠️  validate_governance_sync.sh not found"
+            echo "sync_status=skipped" >> $GITHUB_OUTPUT
+          fi
+
+          echo "::endgroup::"
+
+      # ========================================================================
+      # 3. Scan for Secrets
+      # ========================================================================
+      - name: Scan for secrets
+        id: secret_scan
+        run: |
+          echo "::group::Secret Scanning"
+
+          # Install gitleaks if not available
+          if ! command -v gitleaks &> /dev/null; then
+            echo "Installing gitleaks..."
+            wget https://github.com/gitleaks/gitleaks/releases/download/v8.18.1/gitleaks_8.18.1_linux_x64.tar.gz
+            tar -xzf gitleaks_8.18.1_linux_x64.tar.gz
+            chmod +x gitleaks
+            sudo mv gitleaks /usr/local/bin/
+          fi
+
+          # Run gitleaks
+          if gitleaks detect --source . --verbose --no-git; then
+            echo "✅ No secrets detected"
+            echo "secrets_status=passed" >> $GITHUB_OUTPUT
+          else
+            echo "❌ Potential secrets found"
+            echo "secrets_status=failed" >> $GITHUB_OUTPUT
+            exit 1
+          fi
+
+          echo "::endgroup::"
+
+      # ========================================================================
+      # 4. Validate XML Structure
+      # ========================================================================
+      - name: Validate XML governance file
+        id: validate_xml
+        run: |
+          echo "::group::XML Validation"
+
+          # Find XML governance file
+          XML_FILE=$(find . -maxdepth 1 -name "*_system_prompt.xml" | head -n 1)
+
+          if [ -z "$XML_FILE" ]; then
+            echo "⚠️  No XML governance file found"
+            echo "xml_status=skipped" >> $GITHUB_OUTPUT
+          else
+            echo "Found: $XML_FILE"
+
+            # Install xmllint if not available
+            if ! command -v xmllint &> /dev/null; then
+              sudo apt-get update && sudo apt-get install -y libxml2-utils
+            fi
+
+            if xmllint --noout "$XML_FILE"; then
+              echo "✅ XML is well-formed"
+              echo "xml_status=passed" >> $GITHUB_OUTPUT
+            else
+              echo "❌ XML validation failed"
+              echo "xml_status=failed" >> $GITHUB_OUTPUT
+              exit 1
+            fi
+          fi
+
+          echo "::endgroup::"
+
+      # ========================================================================
+      # 5. Optional: AI Code Review
+      # ========================================================================
+      # Uncomment this step to enable AI-powered code review
+      # Requires ANTHROPIC_API_KEY secret to be set in GitHub repo settings
+
+      # - name: AI Code Review
+      #   id: ai_review
+      #   if: github.event_name == 'pull_request'
+      #   env:
+      #     ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      #   run: |
+      #     echo "::group::AI Code Review"
+      #
+      #     if [ -z "$ANTHROPIC_API_KEY" ]; then
+      #       echo "⚠️  ANTHROPIC_API_KEY not set, skipping AI review"
+      #       echo "ai_review_status=skipped" >> $GITHUB_OUTPUT
+      #       exit 0
+      #     fi
+      #
+      #     # Find wrapper script
+      #     WRAPPER=$(find . -maxdepth 1 -name "*_dev.sh" | head -n 1)
+      #
+      #     if [ -z "$WRAPPER" ]; then
+      #       echo "⚠️  Wrapper script not found, skipping AI review"
+      #       echo "ai_review_status=skipped" >> $GITHUB_OUTPUT
+      #       exit 0
+      #     fi
+      #
+      #     chmod +x "$WRAPPER"
+      #
+      #     # Get list of changed files
+      #     CHANGED_FILES=$(git diff --name-only ${{ github.event.pull_request.base.sha }} ${{ github.sha }})
+      #
+      #     # Review each changed file
+      #     REVIEW_OUTPUT=""
+      #     for file in $CHANGED_FILES; do
+      #       if [[ $file == *.rs ]] || [[ $file == *.go ]] || [[ $file == *.ts ]]; then
+      #         echo "Reviewing $file..."
+      #         REVIEW=$(./\"$WRAPPER\" "Review this file for critical red lines violations: $(cat $file)" "Security Team" 2>&1 || true)
+      #         REVIEW_OUTPUT="$REVIEW_OUTPUT\n\n### $file\n$REVIEW"
+      #       fi
+      #     done
+      #
+      #     echo "ai_review_output<<EOF" >> $GITHUB_OUTPUT
+      #     echo -e "$REVIEW_OUTPUT" >> $GITHUB_OUTPUT
+      #     echo "EOF" >> $GITHUB_OUTPUT
+      #
+      #     echo "✅ AI code review completed"
+      #     echo "ai_review_status=completed" >> $GITHUB_OUTPUT
+      #
+      #     echo "::endgroup::"
+
+      # ========================================================================
+      # 6. Comment on PR with Results
+      # ========================================================================
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const syncStatus = '${{ steps.validate_sync.outputs.sync_status }}';
+            const secretsStatus = '${{ steps.secret_scan.outputs.secrets_status }}';
+            const xmlStatus = '${{ steps.validate_xml.outputs.xml_status }}';
+
+            const statusIcon = (status) => {
+              switch(status) {
+                case 'passed': return '✅';
+                case 'failed': return '❌';
+                case 'skipped': return '⚠️';
+                default: return '❓';
+              }
+            };
+
+            const comment = `## 🤖 AI Governance Validation
+
+            | Check | Status |
+            |-------|--------|
+            | Governance Sync | ${statusIcon(syncStatus)} ${syncStatus} |
+            | Secret Scan | ${statusIcon(secretsStatus)} ${secretsStatus} |
+            | XML Validation | ${statusIcon(xmlStatus)} ${xmlStatus} |
+
+            ${syncStatus === 'failed' ? '❌ **Governance files are out of sync.** Run `./validate_governance_sync.sh` locally.' : ''}
+            ${secretsStatus === 'failed' ? '❌ **Potential secrets detected.** Remove secrets before merging.' : ''}
+            ${xmlStatus === 'failed' ? '❌ **XML validation failed.** Fix XML syntax errors.' : ''}
+
+            ---
+            *This check is automated via AI Governance System*
+            `;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+  # ===========================================================================
+  # Optional: Run Tests with Governance Context
+  # ===========================================================================
+  run-tests:
+    name: Run Tests (Governance Context)
+    runs-on: ubuntu-latest
+    needs: validate-governance
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run tests
+        run: |
+          echo "Running tests with governance context..."
+          # Add your test commands here
+          # Example: cargo test, go test, npm test, etc.
+
+      - name: Check coverage
+        run: |
+          echo "Checking test coverage..."
+          # Add coverage check commands
+          # Fail if coverage < 90% (or your threshold)

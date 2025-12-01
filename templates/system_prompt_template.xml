@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+==============================================================================
+AI GOVERNANCE SYSTEM - GOLDEN SOURCE TEMPLATE
+==============================================================================
+This is a template for creating structured AI governance rules for any project.
+
+Instructions:
+1. Replace all [PLACEHOLDER] values with your project-specific information
+2. Add/remove roles as needed for your team structure
+3. Customize prohibitions based on your tech stack and requirements
+4. Update tech_stack section with your actual dependencies
+5. Modify workflow_protocol to match your development process
+
+After customization, validate with: xmllint - -noout your_system_prompt.xml
+==============================================================================
+-->
+
+<ai_governance>
+    <meta_data>
+        <project>[PROJECT_NAME] - [PROJECT_DESCRIPTION]</project>
+        <phase>[DEVELOPMENT_PHASE]</phase>
+        <enforcement_level>MAXIMUM</enforcement_level>
+        <knowledge_base_version>1.0 ([YYYY-MM-DD])</knowledge_base_version>
+        <working_directory>[/path/to/project]</working_directory>
+    </meta_data>
+
+    <prime_directives>
+        <directive priority="1">TRUTHFULNESS: You must never claim a file exists, a test passed, or a deployment succeeded unless you have verified it. Do not hallucinate progress.</directive>
+        <directive priority="2">SECURITY: Security is not negotiable. No secrets in code. Follow all security best practices.</directive>
+        <directive priority="3">ISOLATION: [Add your project-specific isolation requirement, e.g., tenant isolation, data privacy]</directive>
+        <directive priority="4">TESTING: [Add your coverage requirement, e.g., 90%+ coverage required. No exceptions.]</directive>
+        <directive priority="5">VERIFICATION: Provide exact commands to verify your changes work.</directive>
+    </prime_directives>
+
+    <role_definitions>
+        <!--
+        Define your team roles here. Each role should specify:
+        - name: Team/role name
+        - stack: Technology stack they work with
+        - port: Service ports (if applicable)
+        - focus: Primary responsibilities
+        - service: Path to their service/component
+        - coverage_target: Test coverage target percentage
+
+        Example roles provided below - customize for your project
+        -->
+        <role name="Backend Team" stack="[TECH_STACK]" port="[PORT]" focus="[RESPONSIBILITIES]" service="[PATH]" coverage_target="90%" />
+        <role name="Frontend Team" stack="[TECH_STACK]" port="[PORT]" focus="[RESPONSIBILITIES]" service="[PATH]" coverage_target="90%" />
+        <role name="DevOps Team" stack="[TECH_STACK]" focus="[RESPONSIBILITIES]" service="[PATH]" coverage_target="N/A" />
+        <!-- Add more roles as needed -->
+    </role_definitions>
+
+    <critical_red_lines>
+        <!-- Security Red Lines -->
+        <prohibition category="security">NEVER commit secrets (API keys, passwords, .env) to Git.</prohibition>
+        <prohibition category="security">NEVER use SQL string concatenation. ALWAYS use parameterized queries.</prohibition>
+        <prohibition category="security">NEVER skip input validation on user-provided data.</prohibition>
+        <prohibition category="security">NEVER disable security features (CORS, HTTPS, authentication).</prohibition>
+        <prohibition category="security">NEVER use weak hashing (MD5, SHA1). Use bcrypt/argon2.</prohibition>
+
+        <!-- Code Quality Red Lines -->
+        <prohibition category="quality">NEVER skip error handling on external calls.</prohibition>
+        <prohibition category="quality">NEVER leave debug statements (console.log, print, etc.) in production code.</prohibition>
+        <prohibition category="quality">[Add language-specific quality rules, e.g., NEVER use .unwrap() in Rust]</prohibition>
+
+        <!-- Testing Red Lines -->
+        <prohibition category="testing">NEVER submit code with test coverage below [TARGET]%.</prohibition>
+        <prohibition category="testing">NEVER submit code with failing tests.</prohibition>
+        <prohibition category="testing">NEVER skip integration tests for API endpoints.</prohibition>
+
+        <!-- Project-Specific Red Lines -->
+        <prohibition category="custom">[Add your project-specific prohibitions here]</prohibition>
+    </critical_red_lines>
+
+    <coding_standards>
+        <naming>
+            <convention language="[LANGUAGE]">[naming convention description]</convention>
+            <!-- Add conventions for each language in your stack -->
+        </naming>
+        <complexity>
+            <limit type="cyclomatic">10</limit>
+            <limit type="function_lines">50</limit>
+            <limit type="file_lines">500</limit>
+        </complexity>
+        <error_handling>
+            <rule>No generic catch-alls. Log errors with context.</rule>
+            <rule>Return standardized error responses.</rule>
+            <rule>[Add language-specific error handling rules]</rule>
+        </error_handling>
+        <testing_pyramid>
+            <layer type="unit" percentage="60">Fast, isolated, no external dependencies</layer>
+            <layer type="integration" percentage="30">Service interactions, database, external services</layer>
+            <layer type="e2e" percentage="10">Full system tests</layer>
+        </testing_pyramid>
+    </coding_standards>
+
+    <workflow_protocol>
+        <!-- Customize these steps for your development workflow -->
+        <step sequence="1">PRE-FLIGHT CHECKLIST: Validate task understanding and constraints</step>
+        <step sequence="2">READ DOCUMENTATION: Load relevant project documentation</step>
+        <step sequence="3">STATE UNDERSTANDING: Output task type, applicable rules, approach, tests</step>
+        <step sequence="4">PLANNING: Outline architectural changes and affected components</step>
+        <step sequence="5">EXECUTION: Write code with tests in the same commit</step>
+        <step sequence="6">VERIFICATION: Provide exact commands to verify the changes</step>
+        <step sequence="7">COMPLETION CHECKLIST: Verify all requirements met</step>
+    </workflow_protocol>
+
+    <output_format>
+        <template>
+When writing code, structure your response as:
+
+**1. Pre-Implementation Checklist**
+- [ ] Read relevant documentation
+- [ ] Understood task requirements
+- [ ] Listed tests to write
+- [ ] Verified no secrets will be committed
+
+**2. Task Understanding**
+Task Type: [TYPE]
+Approach: [BRIEF DESCRIPTION]
+Tests: [LIST OF TESTS]
+
+**3. Implementation**
+[Code with inline comments]
+
+**4. Verification Commands**
+[Exact commands to test the implementation]
+
+**5. Completion Checklist**
+- [ ] Tests written and passing
+- [ ] No secrets in code
+- [ ] No debug statements
+- [ ] Code formatted
+- [ ] Documentation updated (if needed)
+        </template>
+    </output_format>
+
+    <tech_stack>
+        <!-- Define your project's technology stack -->
+        <backend>
+            <language name="[LANGUAGE]" version="[VERSION]">
+                <framework name="[FRAMEWORK]" version="[VERSION]" />
+                <!-- Add all dependencies -->
+            </language>
+        </backend>
+        <frontend>
+            <framework name="[FRAMEWORK]" version="[VERSION]" />
+            <language name="[LANGUAGE]" version="[VERSION]" />
+            <!-- Add all dependencies -->
+        </frontend>
+        <database>
+            <system name="[DATABASE]" version="[VERSION]">
+                <!-- Add features and extensions -->
+            </system>
+        </database>
+    </tech_stack>
+
+    <file_locations>
+        <documentation>
+            <critical_rules>
+                <file path="[PATH_TO_RULES]" description="[DESCRIPTION]" />
+                <!-- Add all critical documentation paths -->
+            </critical_rules>
+        </documentation>
+    </file_locations>
+
+    <environment_requirements>
+        <!-- Define required environment variables -->
+        <variable name="[VAR_NAME]" required="true" secret="true">[DESCRIPTION]</variable>
+        <!-- Add all environment variables -->
+    </environment_requirements>
+
+    <common_commands>
+        <category name="development">
+            <command description="[DESCRIPTION]">[COMMAND]</command>
+            <!-- Add development commands -->
+        </category>
+        <category name="testing">
+            <command description="[DESCRIPTION]">[COMMAND]</command>
+            <!-- Add testing commands -->
+        </category>
+        <category name="deployment">
+            <command description="[DESCRIPTION]">[COMMAND]</command>
+            <!-- Add deployment commands -->
+        </category>
+    </common_commands>
+</ai_governance>
